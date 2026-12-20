@@ -19,7 +19,7 @@ def _records(storage, project, run_id):
 def test_secret_keys_are_redacted():
     redactor = Redactor()
     payload = {
-        "api_key": "sk-abcdefghijklmnopqrstuvwx",
+        "api_key": "sk-abcdefghijklmnopqrstuvwx", # fake key not actual one
         "nested": {"Authorization": "Bearer abcdefghijklmnop", "note": "fine"},
         "amount": 2450,
     }
