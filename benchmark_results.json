@@ -1,0 +1,336 @@
+{
+  "generated_at": "2026-12-20T07:25:44.026242+00:00",
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-6.18.0-agentenv-nestedvirt-x86_64-with-glibc2.36",
+    "processor": "unknown"
+  },
+  "configuration": {
+    "seeds": 10,
+    "runs": 180,
+    "scenarios": 9,
+    "failure_scenarios": 7,
+    "clean_scenarios": 2,
+    "arms": "every scenario on the faulty build (v1) and the fixed build (v2)",
+    "wall_clock_seconds": 0.82
+  },
+  "metrics": {
+    "detection_recall": 1.0,
+    "false_positive_rate": 0.0,
+    "root_cause_accuracy": 1.0,
+    "evidence_coverage": 1.0,
+    "replay_success_rate": 1.0,
+    "regression_test_correctness": 1.0,
+    "median_time_to_diagnosis_ms": 1.146,
+    "p90_time_to_diagnosis_ms": 1.421,
+    "median_detect_plus_diagnose_ms": 0.611
+  },
+  "details": {
+    "per_scenario": {
+      "wrong_transaction": {
+        "runs": 10,
+        "detected": 10,
+        "recall": 1.0,
+        "categories_reported": [
+          "failed_assertion"
+        ],
+        "ground_truth_categories": [
+          "failed_assertion"
+        ],
+        "ground_truth_operation": "lookup_transaction",
+        "cause_operation": "lookup_transaction",
+        "cause_status": "suspected",
+        "confidence": 0.661,
+        "temporal_only": false,
+        "failures_per_run": 1,
+        "blocking_failures_per_run": 1,
+        "deterministic": true,
+        "severities": [
+          "high"
+        ]
+      },
+      "tool_timeout": {
+        "runs": 10,
+        "detected": 10,
+        "recall": 1.0,
+        "categories_reported": [
+          "execution_termination",
+          "missing_task_completion",
+          "tool_timeout"
+        ],
+        "ground_truth_categories": [
+          "tool_timeout"
+        ],
+        "ground_truth_operation": "lookup_transaction",
+        "cause_operation": "lookup_transaction",
+        "cause_status": "suspected",
+        "confidence": 0.7,
+        "temporal_only": false,
+        "failures_per_run": 3,
+        "blocking_failures_per_run": 3,
+        "deterministic": true,
+        "severities": [
+          "critical",
+          "high"
+        ]
+      },
+      "malformed_response": {
+        "runs": 10,
+        "detected": 10,
+        "recall": 1.0,
+        "categories_reported": [
+          "failed_assertion",
+          "invalid_output_schema",
+          "invalid_tool_arguments"
+        ],
+        "ground_truth_categories": [
+          "invalid_output_schema"
+        ],
+        "ground_truth_operation": "lookup_transaction",
+        "cause_operation": "lookup_transaction",
+        "cause_status": "suspected",
+        "confidence": 0.662,
+        "temporal_only": false,
+        "failures_per_run": 4,
+        "blocking_failures_per_run": 4,
+        "deterministic": true,
+        "severities": [
+          "high",
+          "medium"
+        ]
+      },
+      "invalid_eligibility": {
+        "runs": 10,
+        "detected": 10,
+        "recall": 1.0,
+        "categories_reported": [
+          "invalid_output_schema"
+        ],
+        "ground_truth_categories": [
+          "invalid_output_schema"
+        ],
+        "ground_truth_operation": "check_eligibility",
+        "cause_operation": "check_eligibility",
+        "cause_status": "suspected",
+        "confidence": 0.648,
+        "temporal_only": false,
+        "failures_per_run": 1,
+        "blocking_failures_per_run": 1,
+        "deterministic": true,
+        "severities": [
+          "medium"
+        ]
+      },
+      "missing_tool": {
+        "runs": 10,
+        "detected": 10,
+        "recall": 1.0,
+        "categories_reported": [
+          "missing_expected_tool_call",
+          "unexpected_state_transition"
+        ],
+        "ground_truth_categories": [
+          "missing_expected_tool_call",
+          "unexpected_state_transition"
+        ],
+        "ground_truth_operation": "check_eligibility",
+        "cause_operation": "check_eligibility",
+        "cause_status": "suspected",
+        "confidence": 0.655,
+        "temporal_only": false,
+        "failures_per_run": 2,
+        "blocking_failures_per_run": 2,
+        "deterministic": true,
+        "severities": [
+          "high"
+        ]
+      },
+      "incorrect_final_response": {
+        "runs": 10,
+        "detected": 10,
+        "recall": 1.0,
+        "categories_reported": [
+          "failed_assertion"
+        ],
+        "ground_truth_categories": [
+          "failed_assertion"
+        ],
+        "ground_truth_operation": "final_response",
+        "cause_operation": "final_response",
+        "cause_status": "suspected",
+        "confidence": 0.645,
+        "temporal_only": false,
+        "failures_per_run": 1,
+        "blocking_failures_per_run": 1,
+        "deterministic": true,
+        "severities": [
+          "medium"
+        ]
+      },
+      "duplicate_tool": {
+        "runs": 10,
+        "detected": 10,
+        "recall": 1.0,
+        "categories_reported": [
+          "repeated_retries"
+        ],
+        "ground_truth_categories": [
+          "repeated_retries"
+        ],
+        "ground_truth_operation": "process_refund",
+        "cause_operation": "process_refund",
+        "cause_status": "suspected",
+        "confidence": 0.697,
+        "temporal_only": false,
+        "failures_per_run": 1,
+        "blocking_failures_per_run": 1,
+        "deterministic": true,
+        "severities": [
+          "critical"
+        ]
+      }
+    },
+    "clean_runs": {
+      "runs": 40,
+      "with_failures": 0,
+      "false_positive_detail": []
+    },
+    "fixed_build_noise": [
+      {
+        "scenario": "tool_timeout",
+        "runs": 10,
+        "blocking": [],
+        "transient": [
+          "tool_timeout"
+        ]
+      },
+      {
+        "scenario": "malformed_response",
+        "runs": 10,
+        "blocking": [
+          "failed_assertion",
+          "invalid_output_schema"
+        ],
+        "transient": []
+      },
+      {
+        "scenario": "invalid_eligibility",
+        "runs": 10,
+        "blocking": [
+          "invalid_output_schema"
+        ],
+        "transient": []
+      }
+    ],
+    "transient_downgraded": 10,
+    "replay": {
+      "replays": 70,
+      "incomplete": 0,
+      "divergences": 0,
+      "real_side_effects_executed": 0
+    },
+    "regression": [
+      {
+        "scenario": "wrong_transaction",
+        "generated": true,
+        "test_name": "test_lookup_transaction",
+        "assertions": [
+          "tool_arg_equals",
+          "run_status"
+        ],
+        "fails_on_faulty_build": true,
+        "passes_on_fixed_build": true,
+        "correct": true,
+        "code_lines": 54
+      },
+      {
+        "scenario": "tool_timeout",
+        "generated": true,
+        "test_name": "test_lookup_transaction",
+        "assertions": [
+          "tool_called",
+          "run_status"
+        ],
+        "fails_on_faulty_build": true,
+        "passes_on_fixed_build": true,
+        "correct": true,
+        "code_lines": 44
+      },
+      {
+        "scenario": "malformed_response",
+        "generated": true,
+        "test_name": "test_final_response",
+        "assertions": [
+          "output_contains",
+          "run_status"
+        ],
+        "fails_on_faulty_build": true,
+        "passes_on_fixed_build": true,
+        "correct": true,
+        "code_lines": 57
+      },
+      {
+        "scenario": "invalid_eligibility",
+        "generated": true,
+        "test_name": "test_check_eligibility",
+        "assertions": [
+          "tool_not_called"
+        ],
+        "fails_on_faulty_build": true,
+        "passes_on_fixed_build": true,
+        "correct": true,
+        "code_lines": 61
+      },
+      {
+        "scenario": "missing_tool",
+        "generated": true,
+        "test_name": "test_process_refund",
+        "assertions": [
+          "tool_before",
+          "run_status"
+        ],
+        "fails_on_faulty_build": true,
+        "passes_on_fixed_build": true,
+        "correct": true,
+        "code_lines": 57
+      },
+      {
+        "scenario": "incorrect_final_response",
+        "generated": true,
+        "test_name": "test_final_response",
+        "assertions": [
+          "output_contains",
+          "run_status"
+        ],
+        "fails_on_faulty_build": true,
+        "passes_on_fixed_build": true,
+        "correct": true,
+        "code_lines": 63
+      },
+      {
+        "scenario": "duplicate_tool",
+        "generated": true,
+        "test_name": "test_process_refund",
+        "assertions": [
+          "tool_call_count",
+          "run_status"
+        ],
+        "fails_on_faulty_build": true,
+        "passes_on_fixed_build": true,
+        "correct": true,
+        "code_lines": 70
+      }
+    ],
+    "evidence": {
+      "mean_evidence_records_per_run": 4
+    },
+    "sdk_overhead": {
+      "repetitions": 200,
+      "run_with_two_spans_ms": 0.1493,
+      "same_workload_instrumentation_off_ms": 0.0395,
+      "overhead_ms_per_run": 0.1098,
+      "overhead_ms_per_span": 0.0549,
+      "overhead_percent_of_run": 73.51
+    }
+  }
+}

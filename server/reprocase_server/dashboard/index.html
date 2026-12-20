@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Reprocase</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1d222b; --line: #2a303b;
+    --text: #e6e9ef; --muted: #98a2b3; --accent: #6ea8fe; --ok: #3fb950;
+    --warn: #d29922; --bad: #f85149; --crit: #ff7b72;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  a { color: var(--accent); text-decoration: none; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px;
+           border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 14px; margin: 0; font-weight: 600; letter-spacing: .04em; }
+  header .spacer { flex: 1; }
+  select, button, input { background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+         border-radius: 4px; padding: 4px 8px; font: inherit; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  main { padding: 16px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  tr:hover td { background: var(--panel); }
+  .mono-dim { color: var(--muted); }
+  .pill { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 11px;
+          border: 1px solid var(--line); background: var(--panel-2); }
+  .ok { color: var(--ok); border-color: var(--ok); }
+  .warn { color: var(--warn); border-color: var(--warn); }
+  .bad { color: var(--bad); border-color: var(--bad); }
+  .crit { color: var(--crit); border-color: var(--crit); }
+  .muted { color: var(--muted); }
+  .layout { display: grid; grid-template-columns: minmax(340px, 40%) 1fr; gap: 16px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+              margin: 0 0 10px; font-weight: 500; }
+  .tree { font-size: 12px; }
+  .node { padding: 3px 6px; border-radius: 4px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  .node:hover { background: var(--panel-2); }
+  .node.selected { background: var(--panel-2); outline: 1px solid var(--accent); }
+  .node .name { font-weight: 600; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button.active { border-color: var(--accent); color: var(--accent); }
+  pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px;
+        padding: 8px; overflow: auto; max-height: 340px; margin: 6px 0; white-space: pre-wrap; word-break: break-word; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .fail { border-left: 3px solid var(--bad); padding: 6px 10px; margin-bottom: 8px; background: var(--panel-2); border-radius: 0 4px 4px 0; }
+  .fail.critical, .fail.high { border-left-color: var(--crit); }
+  .fail .title { font-weight: 600; }
+  .evidence { font-size: 12px; margin: 4px 0 0 0; padding-left: 18px; }
+  .evidence li { margin-bottom: 3px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .empty { color: var(--muted); padding: 24px; text-align: center; }
+  .banner { padding: 8px 12px; border-radius: 4px; margin-bottom: 12px; border: 1px solid var(--line); background: var(--panel-2); }
+  .banner.warn { border-color: var(--warn); color: var(--warn); }
+  .banner.ok { border-color: var(--ok); color: var(--ok); }
+  .banner.bad { border-color: var(--bad); color: var(--bad); }
+  .stamp { position: fixed; bottom: 6px; right: 10px; color: #4b5261; font-size: 11px; }
+  .bar { height: 4px; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>REPROCASE</h1>
+  <nav class="row">
+    <a href="#/runs">Runs</a>
+    <a href="#/tests">Regression tests</a>
+  </nav>
+  <span class="spacer"></span>
+  <label class="muted" for="project">project</label>
+  <select id="project"><option value="">all</option></select>
+  <button id="refresh" title="reload">refresh</button>
+</header>
+<main id="app"><div class="empty">loading…</div></main>
+<div class="stamp" id="stamp">v0.2.0</div>
+
+<script>
+const state = { projects: [], project: "", run: null, selectedSpan: null, tab: "diagnosis" };
+const $ = (sel, root = document) => root.querySelector(sel);
+const el = (tag, attrs = {}, ...kids) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined) node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined) continue;
+    node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return node;
+};
+const fmtTime = (iso) => iso ? new Date(iso).toLocaleString() : "—";
+const fmtDur = (ms) => ms === null || ms === undefined ? "—" : (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms/1000).toFixed(2)} s`);
+const short = (s, n = 10) => (s || "").length > n ? s.slice(0, n) : (s || "");
+const statusClass = (s) => ({ ok: "ok", error: "bad", incomplete: "warn", cancelled: "warn" }[s] || "");
+const sevClass = (s) => ({ critical: "crit", high: "bad", medium: "warn", low: "muted", info: "muted" }[s] || "muted");
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { headers: { "content-type": "application/json" }, ...options });
+  const text = await res.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch (e) { body = { detail: text }; }
+  if (!res.ok) throw new Error((body && body.detail) ? (typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail)) : res.statusText);
+  return body;
+}
+
+// ---- routing
+function route() {
+  const hash = location.hash.replace(/^#/, "") || "/runs";
+  const parts = hash.split("/").filter(Boolean);
+  if (parts[0] === "runs" && parts[1]) return renderRun(parts[1]);
+  if (parts[0] === "tests") return renderTests();
+  return renderRuns();
+}
+window.addEventListener("hashchange", route);
+
+// ---- runs list
+async function renderRuns() {
+  const app = $("#app");
+  app.replaceChildren(el("div", { class: "empty" }, "loading runs…"));
+  const qs = state.project ? `?project_id=${encodeURIComponent(state.project)}` : "";
+  const data = await api(`/api/runs${qs}`);
+  if (!data.runs.length) {
+    app.replaceChildren(el("div", { class: "empty" },
+      "No runs yet. Capture one:  ", el("code", {}, "python -m refund_agent.cli --scenario wrong_transaction"),
+      el("br"), el("br"),
+      "then ingest it:  ", el("code", {}, "curl -X POST localhost:8000/api/ingest -H 'content-type: application/json' -d '{\"path\":\"./agent_runs\"}'")));
+    return;
+  }
+  const rows = data.runs.map((r) => el("tr", {},
+    el("td", {}, el("a", { href: `#/runs/${r.id}` }, short(r.id, 16))),
+    el("td", {}, r.task),
+    el("td", {}, el("span", { class: `pill ${statusClass(r.status)}` }, r.status)),
+    el("td", {}, r.mode === "replay" ? el("span", { class: "pill" }, "replay") : "record"),
+    el("td", {}, fmtDur(r.duration_ms)),
+    el("td", {}, r.failure_count ? el("span", { class: "pill bad" }, r.failure_count) : el("span", { class: "pill ok" }, "0")),
+    el("td", { class: "mono-dim" }, fmtTime(r.started_at))));
+  app.replaceChildren(el("div", { class: "panel" },
+    el("h2", {}, `Runs (${data.runs.length})`),
+    el("table", {}, el("thead", {}, el("tr", {},
+      ["Run", "Task", "Status", "Mode", "Duration", "Failures", "Started"].map((h) => el("th", {}, h)))),
+      el("tbody", {}, rows))));
+}
+
+// ---- run detail
+async function renderRun(runId) {
+  const app = $("#app");
+  app.replaceChildren(el("div", { class: "empty" }, "loading run…"));
+  let detail;
+  try { detail = await api(`/api/runs/${runId}`); }
+  catch (err) { app.replaceChildren(el("div", { class: "banner bad" }, String(err.message))); return; }
+  state.run = detail;
+  if (!state.selectedSpan) state.selectedSpan = detail.tree.length ? detail.tree[0].span.id : null;
+
+  const treePanel = el("div", { class: "panel" },
+    el("h2", {}, "Execution tree"),
+    el("div", { class: "tree" }, detail.tree.map((n) => nodeEl(n))),
+    detail.graph_warnings.length ? el("div", { class: "banner warn" }, detail.graph_warnings.join(" · ")) : null,
+    el("div", { class: "mono-dim", style: "margin-top:8px" }, `tools: ${detail.tool_sequence.join(" → ") || "none"}`));
+
+  const header = el("div", { class: "panel" },
+    el("h2", {}, "Run"),
+    el("div", { class: "kv" },
+      el("div", {}, "id"), el("div", {}, detail.run.id),
+      el("div", {}, "task"), el("div", {}, detail.run.task),
+      el("div", {}, "status"), el("div", {}, el("span", { class: `pill ${statusClass(detail.run.status)}` }, detail.run.status)),
+      el("div", {}, "mode"), el("div", {}, detail.run.mode + (detail.run.replay_of ? ` of ${short(detail.run.replay_of, 16)}` : "")),
+      el("div", {}, "duration"), el("div", {}, fmtDur(detail.run.duration_ms)),
+      el("div", {}, "started"), el("div", {}, fmtTime(detail.run.started_at)),
+      el("div", {}, "agent version"), el("div", {}, detail.run.agent_version || "—"),
+      el("div", {}, "failures"), el("div", {}, String(detail.failures.length)),
+      el("div", {}, "diagnosis"), el("div", {}, detail.diagnosis ? `${detail.diagnosis.cause_status} (${detail.diagnosis.confidence.toFixed(2)})` : "not analysed"),
+      el("div", {}, "output"), el("div", {}, el("pre", {}, JSON.stringify(detail.run.output, null, 2)))),
+    el("div", { class: "row", style: "margin-top:8px" },
+      el("button", { onclick: () => analyze(runId) }, "re-analyse"),
+      el("button", { onclick: () => replay(runId, "mocked") }, "mocked replay"),
+      el("button", { onclick: () => replay(runId, "recorded") }, "recorded replay"),
+      el("button", { onclick: () => replay(runId, "live") }, "live replay…")));
+
+  const detailPanel = el("div", { class: "panel" }, tabsEl(), tabBody());
+  app.replaceChildren(el("div", { class: "layout" }, el("div", {}, header, treePanel), detailPanel));
+}
+
+function nodeEl(node) {
+  const s = node.span;
+  const cls = `node${state.selectedSpan === s.id ? " selected" : ""}`;
+  const label = el("div", { class: cls, onclick: () => { state.selectedSpan = s.id; route(); } },
+    el("span", { class: "muted" }, "  ".repeat(node.depth)),
+    el("span", { class: "name" }, s.name),
+    el("span", { class: "muted" }, s.kind),
+    s.status !== "ok" ? el("span", { class: `pill ${statusClass(s.status)}` }, s.status) : null,
+    node.orphan ? el("span", { class: "pill warn" }, "orphan") : null,
+    el("span", { class: "muted" }, fmtDur(s.duration_ms)));
+  const kids = (node.children || []).map((c) => nodeEl(c));
+  return el("div", {}, label, kids);
+}
+
+function tabsEl() {
+  const tabs = ["diagnosis", "failures", "span", "replay", "tests", "evidence"];
+  return el("div", { class: "tabs" }, tabs.map((t) =>
+    el("button", { class: t === state.tab ? "active" : "", onclick: () => { state.tab = t; route(); } },
+      t === "span" ? "span detail" : t)));
+}
+
+function tabBody() {
+  const d = state.run;
+  if (!d) return el("div");
+  if (state.tab === "failures") return failuresTab(d);
+  if (state.tab === "span") return spanTab(d);
+  if (state.tab === "replay") return replayTab(d);
+  if (state.tab === "tests") return testsTab(d);
+  if (state.tab === "evidence") return evidenceTab(d);
+  return diagnosisTab(d);
+}
+
+function diagnosisTab(d) {
+  const diag = d.diagnosis;
+  if (!diag) return el("div", {}, el("p", { class: "muted" }, "Not analysed yet."),
+    el("button", { onclick: () => analyze(d.run.id) }, "analyse this run"));
+  const statusCls = diag.cause_status === "confirmed" ? "ok" : (diag.cause_status === "suspected" ? "warn" : "muted");
+  const evidence = new Map(d.evidence.map((e) => [e.id, e]));
+  const cands = diag.candidates.slice(0, 6).map((c) => el("div", { class: "fail", style: "border-left-color:var(--line)" },
+    el("div", { class: "row" },
+      el("span", { class: "title" }, c.operation || c.span_id || "run-level"),
+      el("span", { class: "pill" }, c.relation),
+      el("span", { class: "muted" }, `score ${c.score.toFixed(2)}`)),
+    el("div", { class: "muted" }, c.title),
+    c.caveats.length ? el("ul", { class: "evidence muted" }, c.caveats.map((x) => el("li", {}, x))) : null));
+  return el("div", {},
+    el("div", { class: `banner ${statusCls}` },
+      el("strong", {}, `Cause status: ${diag.cause_status}`),
+      `  ·  confidence ${diag.confidence.toFixed(2)}`,
+      diag.temporal_only ? "  ·  temporal correlation only" : ""),
+    el("div", { class: "kv" },
+      el("div", {}, "symptom"), el("div", {}, diag.symptom),
+      el("div", {}, "earliest divergence"), el("div", {}, diag.earliest_divergence || "none recorded"),
+      el("div", {}, "primary cause"), el("div", {}, diag.primary_cause ? (diag.primary_cause.operation || diag.primary_cause.span_id) : "none"),
+      el("div", {}, "downstream impact"), el("div", {}, diag.downstream_impact.length ? `${diag.downstream_impact.length} operation(s)` : "none"),
+      el("div", {}, "verification"), el("div", {}, diag.verification ? `${diag.verification.method}: ${diag.verification.passed ? "passed" : "failed"} — ${diag.verification.detail}` : "not attempted")),
+    el("h2", { style: "margin-top:14px" }, "Candidates"),
+    cands.length ? cands : el("div", { class: "muted" }, "no candidate reached the reporting threshold"),
+    diag.caveats.length ? el("div", {}, el("h2", { style: "margin-top:14px" }, "Caveats"),
+      el("ul", { class: "evidence muted" }, diag.caveats.map((c) => el("li", {}, c)))) : null,
+    el("h2", { style: "margin-top:14px" }, "Supporting evidence"),
+    el("ul", { class: "evidence" }, diag.evidence_ids.map((id) => {
+      const e = evidence.get(id);
+      return el("li", {}, e ? el("span", {}, el("strong", {}, e.description), el("span", { class: "muted" }, ` [${e.locator || e.kind}]`)) : el("span", { class: "muted" }, id));
+    })));
+}
+
+function failuresTab(d) {
+  if (!d.failures.length) return el("div", { class: "banner ok" }, "No deterministic failure was detected for this run.");
+  return el("div", {}, d.failures.map((f) => el("div", { class: `fail ${f.severity}` },
+    el("div", { class: "row" },
+      el("span", { class: `pill ${sevClass(f.severity)}` }, f.severity),
+      el("span", { class: "pill" }, f.category),
+      el("span", { class: "muted" }, f.certainty),
+      el("span", { class: "muted", style: "margin-left:auto" }, f.detection_method)),
+    el("div", { class: "title" }, f.title),
+    f.detail ? el("div", { class: "muted" }, f.detail) : null,
+    el("div", { class: "row", style: "margin-top:6px" },
+      el("button", { onclick: () => makeTest(f.id) }, "generate regression test")),
+    el("div", { class: "muted" }, `span: ${f.span_id ? short(f.span_id, 16) : "run-level"}`))));
+}
+
+function spanTab(d) {
+  const id = state.selectedSpan;
+  let found = null;
+  const walk = (nodes) => nodes.forEach((n) => { if (n.span.id === id) found = n; walk(n.children || []); });
+  walk(d.tree);
+  if (!found) return el("div", { class: "muted" }, "Select a span in the tree.");
+  const s = found.span;
+  const evs = d.evidence.filter((e) => e.span_id === s.id);
+  return el("div", {},
+    el("div", { class: "kv" },
+      el("div", {}, "name"), el("div", {}, s.name),
+      el("div", {}, "id"), el("div", {}, s.id),
+      el("div", {}, "kind / status"), el("div", {}, `${s.kind} · ${s.status}`),
+      el("div", {}, "parent"), el("div", {}, s.parent_span_id || "— (root)"),
+      el("div", {}, "started"), el("div", {}, fmtTime(s.started_at)),
+      el("div", {}, "duration"), el("div", {}, fmtDur(s.duration_ms)),
+      el("div", {}, "attempt / retries"), el("div", {}, `${s.attempt} / ${s.retries}`),
+      el("div", {}, "side effect"), el("div", {}, s.side_effect ? "yes" : "no"),
+      el("div", {}, "depends on"), el("div", {}, (s.depends_on || []).join(", ") || "—")),
+    s.error ? el("div", { class: "banner bad" }, `${s.error.type}: ${s.error.message}`) : null,
+    el("h2", { style: "margin-top:12px" }, "tool args"), el("pre", {}, JSON.stringify(s.tool_args, null, 2)),
+    el("h2", {}, "tool response"), el("pre", {}, JSON.stringify(s.tool_response, null, 2)),
+    el("h2", {}, "input / output"), el("pre", {}, JSON.stringify({ input: s.input, output: s.output }, null, 2)),
+    evs.length ? el("div", {}, el("h2", {}, "evidence on this span"),
+      el("ul", { class: "evidence" }, evs.map((e) => el("li", {}, `${e.description} [${e.locator}]`)))) : null);
+}
+
+function replayTab(d) {
+  const sessions = d.replays || [];
+  const header = el("div", {},
+    el("p", { class: "muted" },
+      "Mocked replay re-runs the agent with recorded tool responses: real tools are never called. ",
+      "A replay is only a reproduction when it reproduces the same failure — that is checked, not assumed."),
+    el("div", { class: "row" },
+      el("button", { onclick: () => replay(d.run.id, "mocked") }, "run mocked replay"),
+      el("button", { onclick: () => replay(d.run.id, "recorded") }, "rebuild trace (not a reproduction)")));
+
+  if (!sessions.length) {
+    return el("div", {}, header, el("p", { class: "muted" }, "No replay yet."));
+  }
+
+  const cards = sessions.map((s) => {
+    const verdict = s.reproduced === true ? "reproduced"
+      : (s.reproduced === false ? "not reproduced" : "not a reproduction");
+    const verdictClass = s.reproduced === true ? "ok" : (s.reproduced === false ? "warn" : "");
+    const kids = [
+      el("div", { class: "row" },
+        el("span", { class: "pill" }, s.mode),
+        el("span", { class: `pill ${verdictClass}` }, verdict),
+        el("span", { class: "muted" }, s.status),
+        el("span", { class: "muted", style: "margin-left:auto" }, fmtTime(s.started_at))),
+      el("div", { class: "muted" }, s.summary),
+    ];
+    if (s.replayed_run_id) {
+      kids.push(el("div", {}, el("a", { href: `#/runs/${s.replayed_run_id}` },
+        `replayed run ${short(s.replayed_run_id, 16)}`)));
+    }
+    if (s.missing_inputs.length) {
+      kids.push(el("div", { class: "banner warn" }, `missing inputs: ${s.missing_inputs.join(", ")}`));
+    }
+    if (s.divergences.length) {
+      kids.push(el("ul", { class: "evidence" }, s.divergences.map((x) => el("li", {}, x.detail))));
+    }
+    return el("div", { class: "fail", style: "border-left-color:var(--line)" }, kids);
+  });
+
+  return el("div", {}, header,
+    el("div", { style: "margin-top:12px" }, el("h2", {}, "Replay sessions"), cards));
+}
+
+function testsTab(d) {
+  const tests = d.tests || [];
+  if (!tests.length) return el("div", { class: "muted" }, "No regression tests yet. Generate one from a failure.");
+  return el("div", {}, tests.map((t) => el("div", { class: "fail", style: "border-left-color:var(--line)" },
+    el("div", { class: "row" },
+      el("span", { class: "pill" }, t.status),
+      el("span", { class: "title" }, t.name),
+      el("span", { class: "muted", style: "margin-left:auto" }, fmtTime(t.created_at))),
+    el("div", { class: "muted" }, `from failure ${short(t.failure_id, 14)} · ${t.origin.category || ""} · ${t.origin.operation || ""}`),
+    t.last_result ? el("div", { class: `banner ${t.last_result.passed ? "ok" : "bad"}` },
+      `last run: ${t.last_result.passed ? "passed" : "failed"} (${t.last_result.agent_variant || "default"})`) : null,
+    el("div", { class: "row", style: "margin-top:6px" },
+      el("button", { onclick: () => approveTest(t.id) }, t.status === "approved" ? "approved" : "approve"),
+      el("button", { onclick: () => runTest(t.id, "v1") }, "run vs v1 (buggy)"),
+      el("button", { onclick: () => runTest(t.id, "v2") }, "run vs v2 (fixed)")),
+    el("pre", {}, t.code))));
+}
+
+function evidenceTab(d) {
+  if (!d.evidence.length) return el("div", { class: "muted" }, "No evidence recorded.");
+  return el("table", {}, el("thead", {}, el("tr", {}, ["kind", "locator", "description", "excerpt"].map((h) => el("th", {}, h)))),
+    el("tbody", {}, d.evidence.map((e) => el("tr", {},
+      el("td", {}, e.kind), el("td", { class: "mono-dim" }, e.locator || "—"),
+      el("td", {}, e.description), el("td", {}, el("code", {}, JSON.stringify(e.excerpt)))))));
+}
+
+// ---- tests view
+async function renderTests() {
+  const app = $("#app");
+  app.replaceChildren(el("div", { class: "empty" }, "loading tests…"));
+  const tests = await api("/api/regression");
+  if (!tests.length) { app.replaceChildren(el("div", { class: "empty" }, "No regression tests generated yet.")); return; }
+  app.replaceChildren(el("div", { class: "panel" },
+    el("h2", {}, `Regression tests (${tests.length})`),
+    el("table", {}, el("thead", {}, el("tr", {}, ["Test", "Status", "From failure", "Category", "Operation", "Last run"].map((h) => el("th", {}, h)))),
+      el("tbody", {}, tests.map((t) => el("tr", {},
+        el("td", {}, el("a", { href: `#/runs/${t.run_id}` }, t.name)),
+        el("td", {}, el("span", { class: "pill" }, t.status)),
+        el("td", { class: "mono-dim" }, short(t.failure_id, 14)),
+        el("td", {}, t.origin.category || "—"),
+        el("td", {}, t.origin.operation || "—"),
+        el("td", {}, t.last_result ? el("span", { class: `pill ${t.last_result.passed ? "ok" : "bad"}` }, t.last_result.passed ? "passed" : "failed") : "—")))))));
+}
+
+// ---- actions
+async function analyze(runId) {
+  try { await api(`/api/runs/${runId}/analyze`, { method: "POST" }); route(); }
+  catch (err) { alert(`analyse failed: ${err.message}`); }
+}
+async function replay(runId, mode) {
+  try {
+    const out = await api(`/api/runs/${runId}/replay`, { method: "POST", body: JSON.stringify({ mode }) });
+    state.tab = "replay";
+    if (out.is_reproduction) {
+      alert(`${mode} replay: ${out.reproduced ? "reproduced the failure" : "did not reproduce the failure"}\n\n${out.session.summary}`);
+    } else {
+      alert(`${mode} replay: ${out.session.summary}`);
+    }
+    route();
+  } catch (err) { alert(`replay failed: ${err.message}`); }
+}
+async function makeTest(failureId) {
+  try {
+    const out = await api(`/api/failures/${failureId}/regression`, { method: "POST" });
+    state.tab = "tests";
+    alert(`Generated ${out.test.name} (draft). Review and approve it before running.`);
+    route();
+  } catch (err) { alert(`generation failed: ${err.message}`); }
+}
+async function approveTest(id) {
+  try { await api(`/api/regression/${id}/approve`, { method: "POST", body: JSON.stringify({ approved_by: "dashboard" }) }); route(); }
+  catch (err) { alert(`approve failed: ${err.message}`); }
+}
+async function runTest(id, variant) {
+  try {
+    const out = await api(`/api/regression/${id}/run`, { method: "POST", body: JSON.stringify({ agent_variant: variant }) });
+    const r = out.test.last_result;
+    alert(`${out.test.name} vs ${variant}: ${r.passed ? "PASSED" : "FAILED"}\n\n${r.stdout_tail.slice(-1200)}`);
+    route();
+  } catch (err) { alert(`run failed: ${err.message}`); }
+}
+
+// ---- boot
+async function boot() {
+  try {
+    const projects = await api("/api/projects");
+    state.projects = projects;
+    const sel = $("#project");
+    for (const p of projects) sel.append(el("option", { value: p.id }, `${p.name} (${p.run_count})`));
+    sel.addEventListener("change", () => { state.project = sel.value; if (location.hash.startsWith("#/runs/")) location.hash = "#/runs"; else route(); });
+  } catch (err) { console.error(err); }
+  $("#refresh").addEventListener("click", route);
+  $("#stamp").textContent = `v0.2.0 · ${new Date().toISOString().slice(0, 16).replace("T", " ")}Z`;
+  route();
+}
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+agent_runs/
+generated_tests/
+reprocase.db
+reprocase.db-wal
+reprocase.db-shm
+.vscode/
